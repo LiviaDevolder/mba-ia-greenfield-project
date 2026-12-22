@@ -2,10 +2,10 @@
 kind: phase
 name: phase-03-videos
 sources_mtime:
-  docs/project-plan.md: "PLACEHOLDER_PLAN"
-  docs/decisions/technical-decisions-phase-03-videos.md: "PLACEHOLDER_TD"
-  docs/phases/phase-03-videos/context.md: "PLACEHOLDER_CTX"
-  docs/phases/phase-03-videos/library-refs.md: "PLACEHOLDER_LIB"
+  docs/project-plan.md: "2026-12-22T06:08:40-0300"
+  docs/decisions/technical-decisions-phase-03-videos.md: "2026-12-22T06:19:26-0300"
+  docs/phases/phase-03-videos/context.md: "2026-12-22T06:44:23-0300"
+  docs/phases/phase-03-videos/library-refs.md: "2026-12-22T06:19:26-0300"
 ---
 
 # Phase 03 — Upload e Processamento de Vídeos

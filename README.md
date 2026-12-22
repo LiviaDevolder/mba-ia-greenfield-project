@@ -195,7 +195,7 @@ green-field-ia-project/
 |------|-----------|--------|
 | **01** | Configuração Base do Projeto | ✅ Concluída |
 | **02** | Cadastro, Login e Gerenciamento de Conta | ✅ Concluída |
-| **03** | Upload e Processamento de Vídeos | ⏳ Planejada |
+| **03** | Upload e Processamento de Vídeos | ✅ Backend implementado (ver seção abaixo) |
 | **04** | Gerenciamento de Vídeos e Canal | ⏳ Planejada |
 | **05** | Página de Visualização do Vídeo | ⏳ Planejada |
 | **06** | Interações Sociais (Likes, Comentários, Inscrições) | ⏳ Planejada |
@@ -264,7 +264,7 @@ A URL pré-assinada fica atrelada ao host usado para assiná-la. Por isso há do
 - `npm run test:e2e` não rodava em série apesar de o `CLAUDE.md` exigir; com duas suítes usando o banco elas se corrompiam, então o script ganhou `--runInBand`.
 - O teste de migrations dropava tabelas em paralelo (deadlock com a nova FK) e não removia tipos enum; corrigido.
 - O Jest não encerra sozinho ao final (handles abertos, anterior a esta fase); execuções sem supervisão usam `--forceExit`.
-- O `dev` do repositório estava defasado em relação à `main` (a `main` contém tudo o que o `dev` tem e mais 41 commits); o trabalho saiu de um `dev` local alinhado à `main`, na branch `feature/phase-03-videos`.
+- O branch `dev` do repositório base estava defasado em relação à `main`; o trabalho saiu de um `dev` local alinhado à `main`, na branch `feature/phase-03-videos`.
 
 ### Limitações conhecidas
 

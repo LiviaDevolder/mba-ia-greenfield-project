@@ -4,8 +4,8 @@ name: phase-03-videos
 status: clean
 issue_count: 0
 sources_mtime:
-  docs/phases/phase-03-videos/context.md: "2026-12-22T06:18:59-0300"
-  docs/decisions/technical-decisions-phase-03-videos.md: "2026-12-22T06:18:28-0300"
+  docs/phases/phase-03-videos/context.md: "2026-12-22T06:44:23-0300"
+  docs/decisions/technical-decisions-phase-03-videos.md: "2026-12-22T06:19:26-0300"
   docs/project-plan.md: "2026-12-22T06:08:40-0300"
 issues:
   - id: IC-1

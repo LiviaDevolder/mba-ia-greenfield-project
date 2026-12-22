@@ -2,10 +2,10 @@
 kind: phase
 name: phase-03-videos
 sources_mtime:
-  docs/project-plan.md: "2026-12-22T06:08:40-03:00"
-  docs/decisions/technical-decisions-phase-03-videos.md: "2026-12-22T06:18:28-03:00"
-  docs/decisions/technical-decisions-phase-02-auth.md: "2026-12-22T06:12:31-03:00"
-  docs/decisions/technical-decisions-phase-01-configuracao-base.md: "2026-12-22T06:12:31-03:00"
+  docs/project-plan.md: "2026-12-22T06:08:40-0300"
+  docs/decisions/technical-decisions-phase-03-videos.md: "2026-12-22T06:19:26-0300"
+  docs/decisions/technical-decisions-phase-02-auth.md: "2026-12-22T06:12:31-0300"
+  docs/decisions/technical-decisions-phase-01-configuracao-base.md: "2026-12-22T06:12:31-0300"
 ---
 
 # phase-03-videos — Context
