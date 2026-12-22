@@ -12,7 +12,7 @@ import { StorageService } from './storage.service';
 const MIB = 1024 * 1024;
 
 async function putPart(url: string, body: Buffer): Promise<string> {
-  const res = await fetch(url, { method: 'PUT', body });
+  const res = await fetch(url, { method: 'PUT', body: new Uint8Array(body) });
   expect(res.status).toBe(200);
   return res.headers.get('etag') as string;
 }
