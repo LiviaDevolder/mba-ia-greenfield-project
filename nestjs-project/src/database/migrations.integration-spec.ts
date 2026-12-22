@@ -6,7 +6,7 @@ import { VerificationToken } from '../auth/entities/verification-token.entity';
 import { CreateUsersAndChannels1775687773260 } from './migrations/1775687773260-CreateUsersAndChannels';
 import { CreateAuthTokens1777579850478 } from './migrations/1777579850478-CreateAuthTokens';
 import { Video } from '../videos/entities/video.entity';
-import { CreateVideos1797931601617 } from './migrations/1797931601617-CreateVideos';
+import { CreateVideos1797931687996 } from './migrations/1797931687996-CreateVideos';
 import { createTestDataSource } from '../test/create-test-data-source';
 
 const MANAGED_TABLES = [
@@ -28,7 +28,7 @@ describe('Database migrations (integration)', () => {
         migrations: [
           CreateUsersAndChannels1775687773260,
           CreateAuthTokens1777579850478,
-          CreateVideos1797931601617,
+          CreateVideos1797931687996,
         ],
       },
     );

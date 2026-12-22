@@ -41,6 +41,10 @@ export class Video {
   @Column({ type: 'bigint', transformer: numberTransformer })
   size_bytes: number;
 
+  // Part size fixed at creation so the upload contract survives config changes.
+  @Column({ type: 'bigint', transformer: numberTransformer })
+  part_size_bytes: number;
+
   @Index()
   @Column({
     type: 'enum',

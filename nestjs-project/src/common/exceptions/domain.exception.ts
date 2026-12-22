@@ -48,3 +48,63 @@ export class TokenReuseDetectedException extends DomainException {
     );
   }
 }
+
+export class VideoNotFoundException extends DomainException {
+  constructor() {
+    super('VIDEO_NOT_FOUND', 404, 'Video not found');
+  }
+}
+
+export class VideoTooLargeException extends DomainException {
+  constructor() {
+    super('VIDEO_TOO_LARGE', 413, 'Video exceeds the maximum allowed size');
+  }
+}
+
+export class VideoInvalidStateException extends DomainException {
+  constructor() {
+    super(
+      'VIDEO_INVALID_STATE',
+      409,
+      'Operation not allowed in the current video status',
+    );
+  }
+}
+
+export class VideoUploadIncompleteException extends DomainException {
+  constructor(detail?: string) {
+    super(
+      'VIDEO_UPLOAD_INCOMPLETE',
+      409,
+      detail ?? 'Uploaded object does not match the declared upload',
+    );
+  }
+}
+
+export class VideoInvalidPartNumberException extends DomainException {
+  constructor() {
+    super(
+      'INVALID_PART_NUMBER',
+      400,
+      'Part number is outside the range of this upload',
+    );
+  }
+}
+
+export class VideoNotReadyException extends DomainException {
+  constructor() {
+    super('VIDEO_NOT_READY', 409, 'Video is not ready');
+  }
+}
+
+export class RangeNotSatisfiableException extends DomainException {
+  constructor() {
+    super('RANGE_NOT_SATISFIABLE', 416, 'Requested range not satisfiable');
+  }
+}
+
+export class VideoQueueUnavailableException extends DomainException {
+  constructor() {
+    super('VIDEO_QUEUE_UNAVAILABLE', 503, 'Processing queue is unavailable');
+  }
+}
