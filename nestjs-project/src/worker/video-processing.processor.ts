@@ -64,7 +64,9 @@ export class VideoProcessingProcessor extends WorkerHost {
     const ready: QueryDeepPartialEntity<Video> = {
       status: VideoStatus.READY,
       duration_seconds: summary.durationSeconds,
-      metadata: { ...summary },
+      metadata: {
+        ...summary,
+      } as unknown as QueryDeepPartialEntity<Video>['metadata'],
       thumbnail_key: thumbnailKey,
       error_message: null,
       processed_at: new Date(),

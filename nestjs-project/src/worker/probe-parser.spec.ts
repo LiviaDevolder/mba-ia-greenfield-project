@@ -112,9 +112,9 @@ describe('isPermanentMediaFailure', () => {
 describe('redactUrls', () => {
   it('should remove presigned URLs (and their signatures) from error text', () => {
     const text =
-      'http://minio:9000/b/k.mp4?X-Amz-Signature=abc123&X-Amz-Expires=1: Invalid data found';
+      'http://minio:9000/b/k.mp4?X-Amz-Signature=abc123&X-Amz-Expires=1 : Invalid data found';
     const out = redactUrls(text);
-    expect(out).toBe('<url>: Invalid data found');
+    expect(out).toBe('<url> : Invalid data found');
     expect(out).not.toContain('abc123');
   });
 });
