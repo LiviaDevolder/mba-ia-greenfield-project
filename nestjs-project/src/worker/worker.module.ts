@@ -8,12 +8,9 @@ import queueConfig from '../config/queue.config';
 import storageConfig from '../config/storage.config';
 import videoConfig from '../config/video.config';
 import { envValidationSchema } from '../config/env.validation';
-import { StorageModule } from '../storage/storage.module';
 import { User } from '../users/entities/user.entity';
 import { Video } from '../videos/entities/video.entity';
-import { VIDEO_QUEUE_NAME } from '../videos/video-processing.constants';
-import { MediaService } from './media.service';
-import { VideoProcessingProcessor } from './video-processing.processor';
+import { VideoProcessingModule } from './video-processing.module';
 
 /** Root module of the `video-worker` process: no HTTP, only the queue consumer. */
 @Module({
@@ -45,9 +42,7 @@ import { VideoProcessingProcessor } from './video-processing.processor';
         connection: { host: cfg.redisHost, port: cfg.redisPort },
       }),
     }),
-    BullModule.registerQueue({ name: VIDEO_QUEUE_NAME }),
-    StorageModule,
+    VideoProcessingModule,
   ],
-  providers: [MediaService, VideoProcessingProcessor],
 })
 export class WorkerModule {}

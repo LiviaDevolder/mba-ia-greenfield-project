@@ -23,11 +23,10 @@ export interface VideosTestApp {
 
 /** Boots the real AppModule (real PostgreSQL, MinIO and Redis) like main.ts does. */
 export async function createVideosTestApp(
-  extraProviders: any[] = [],
+  extraImports: any[] = [],
 ): Promise<VideosTestApp> {
   const moduleFixture = await Test.createTestingModule({
-    imports: [AppModule],
-    providers: extraProviders,
+    imports: [AppModule, ...extraImports],
   }).compile();
   const app = moduleFixture.createNestApplication<INestApplication<App>>();
   app.useGlobalPipes(
