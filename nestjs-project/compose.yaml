@@ -17,6 +17,26 @@ services:
       redis:
         condition: service_healthy
 
+  video-worker:
+    # Same image/codebase as the API, different entrypoint (TD-04). It waits for
+    # `npm install` because dev containers get node_modules through the bind mount.
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    command: >
+      sh -c "until [ -x node_modules/.bin/ts-node ]; do echo 'video-worker: waiting for npm install...'; sleep 3; done;
+      exec npm run start:worker"
+    volumes:
+      - .:/home/node/app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
   db:
     image: postgres:17
     ports:
