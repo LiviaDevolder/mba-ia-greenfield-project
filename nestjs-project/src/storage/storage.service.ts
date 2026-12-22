@@ -153,7 +153,9 @@ export class StorageService implements OnModuleInit {
     uploadId: string,
     partNumber: number,
     expiresInSeconds: number,
+    contentLength?: number,
   ): Promise<string> {
+    // ContentLength is a signed header: storage rejects a part of another size.
     return getSignedUrl(
       this.presignClient,
       new UploadPartCommand({
@@ -161,6 +163,7 @@ export class StorageService implements OnModuleInit {
         Key: key,
         UploadId: uploadId,
         PartNumber: partNumber,
+        ContentLength: contentLength,
       }),
       { expiresIn: expiresInSeconds },
     );

@@ -146,10 +146,22 @@ export class VideosService {
           video.upload_id as string,
           partNumber,
           this.config.presignTtlSeconds,
+          this.expectedPartSize(video, partNumber, partCount),
         ),
       })),
     );
     return { parts, expiresInSeconds: this.config.presignTtlSeconds };
+  }
+
+  /** Exact byte length the client must send for a part (all but the last are part_size_bytes). */
+  private expectedPartSize(
+    video: Video,
+    partNumber: number,
+    partCount: number,
+  ): number {
+    const partSize = Number(video.part_size_bytes);
+    if (partNumber < partCount) return partSize;
+    return Number(video.size_bytes) - partSize * (partCount - 1);
   }
 
   async listUploadedParts(

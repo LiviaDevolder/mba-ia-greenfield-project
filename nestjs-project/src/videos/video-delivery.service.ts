@@ -45,7 +45,8 @@ export class VideoDeliveryService {
       return { object, video };
     } catch (err) {
       if (err instanceof StorageInvalidRangeError) {
-        throw new RangeNotSatisfiableException();
+        const head = await this.storage.headObject(key);
+        throw new RangeNotSatisfiableException(head?.contentLength);
       }
       throw err;
     }

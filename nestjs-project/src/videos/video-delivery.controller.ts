@@ -142,12 +142,19 @@ export class VideoDeliveryController {
     if (kind !== 'thumbnail') res.setHeader('Accept-Ranges', 'bytes');
     if (object.contentRange)
       res.setHeader('Content-Range', object.contentRange);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     if (object.etag) res.setHeader('ETag', object.etag);
     if (kind === 'download') {
       res.setHeader(
         'Content-Disposition',
         contentDisposition(video.original_filename),
       );
+    }
+    if (res.req.method === 'HEAD') {
+      // Headers only: do not pull the object through the API.
+      object.body.destroy();
+      res.end();
+      return;
     }
     try {
       // pipeline() destroys the storage stream if the client goes away mid-transfer.

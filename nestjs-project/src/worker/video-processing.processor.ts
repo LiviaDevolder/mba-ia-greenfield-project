@@ -14,7 +14,7 @@ import {
   VIDEO_QUEUE_NAME,
 } from '../videos/video-processing.constants';
 import { VideoStatus } from '../videos/video-status.enum';
-import { MediaService } from './media.service';
+import { MediaService, redactUrls } from './media.service';
 import { thumbnailTimestamp } from './probe-parser';
 
 const MAX_ERROR_MESSAGE_LENGTH = 500;
@@ -90,10 +90,12 @@ export class VideoProcessingProcessor extends WorkerHost {
       { id: job.data.videoId, status: VideoStatus.PROCESSING },
       {
         status: VideoStatus.ERROR,
-        error_message: err.message.slice(0, MAX_ERROR_MESSAGE_LENGTH),
+        error_message: redactUrls(err.message).slice(0, MAX_ERROR_MESSAGE_LENGTH),
         processed_at: new Date(),
       },
     );
-    this.logger.error(`Video ${job.data.videoId} failed: ${err.message}`);
+    this.logger.error(
+      `Video ${job.data.videoId} failed: ${redactUrls(err.message)}`,
+    );
   }
 }

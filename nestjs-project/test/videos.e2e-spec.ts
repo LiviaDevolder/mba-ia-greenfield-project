@@ -122,7 +122,18 @@ describe('Videos pipeline (e2e)', () => {
         headers: { Range: `bytes=${mp4.length + 10}-${mp4.length + 20}` },
       });
       expect(res.status).toBe(416);
+      expect(res.headers.get('content-range')).toBe(`bytes */${mp4.length}`);
       expect((await res.json()).error).toBe('RANGE_NOT_SATISFIABLE');
+    });
+
+    it('answers HEAD with headers only', async () => {
+      const res = await fetch(`${baseUrl}/videos/${readyId}/stream`, {
+        method: 'HEAD',
+      });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-length')).toBe(String(mp4.length));
+      expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+      expect((await res.arrayBuffer()).byteLength).toBe(0);
     });
 
     it('downloads the original file as an attachment with the original name', async () => {

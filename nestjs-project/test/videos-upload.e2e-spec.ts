@@ -280,7 +280,7 @@ describe('Videos upload handshake (e2e)', () => {
       expect((await queue.getJobCounts('waiting')).waiting).toBe(0);
     });
 
-    it('refuses an upload whose final size differs from the declared size', async () => {
+    it('rejects at the storage a part whose size differs from the signed one', async () => {
       const created = await http()
         .post('/videos')
         .set(auth())
@@ -295,19 +295,21 @@ describe('Videos upload handshake (e2e)', () => {
         .post(`/videos/${id}/upload/parts`)
         .set(auth())
         .send({ partNumbers: [1] });
-      const put = await fetch(presigned.body.parts[0].url, {
+      // ContentLength is part of the signature: 1 MiB instead of the planned 2 MiB.
+      const wrong = await fetch(presigned.body.parts[0].url, {
         method: 'PUT',
         body: new Uint8Array(randomBytes(1 * MIB)),
       });
+      expect(wrong.ok).toBe(false);
 
       const res = await http()
         .post(`/videos/${id}/upload/complete`)
         .set(auth())
-        .send({ parts: [{ partNumber: 1, etag: put.headers.get('etag') }] })
-        .expect(409);
-      expect(res.body.error).toBe('VIDEO_UPLOAD_INCOMPLETE');
+        .send({ parts: [{ partNumber: 1, etag: '"deadbeef"' }] });
+      expect(res.status).toBeGreaterThanOrEqual(400);
       expect((await queue.getJobCounts('waiting')).waiting).toBe(0);
     });
+
 
     it('aborts a draft upload, and refuses to abort once processing', async () => {
       const created = await http()

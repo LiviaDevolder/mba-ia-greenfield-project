@@ -36,6 +36,8 @@ export class MediaService {
         [
           '-v',
           'error',
+          '-protocol_whitelist',
+          'http,https,tcp,tls',
           '-print_format',
           'json',
           '-show_format',
@@ -71,6 +73,8 @@ export class MediaService {
             '-v',
             'error',
             '-y',
+            '-protocol_whitelist',
+            'http,https,tcp,tls',
             '-ss',
             atSeconds.toFixed(3),
             '-i',
