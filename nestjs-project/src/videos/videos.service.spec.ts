@@ -64,10 +64,10 @@ function buildService(
     findByUserId: jest.fn().mockResolvedValue({ id: 'chan-1' }),
   };
   const service = new VideosService(
-    videoRepository as any,
+    videoRepository,
     channels as any,
-    storage as any,
-    queue as any,
+    storage,
+    queue,
     config,
   );
   return { service, videoRepository, storage, queue, row };

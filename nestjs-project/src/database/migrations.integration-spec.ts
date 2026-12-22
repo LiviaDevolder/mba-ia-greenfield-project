@@ -35,12 +35,12 @@ describe('Database migrations (integration)', () => {
 
     await dataSource.initialize();
 
-    await Promise.all([
-      ...MANAGED_TABLES.map((table) =>
-        dataSource.query(`DROP TABLE IF EXISTS "${table}" CASCADE`),
-      ),
-      dataSource.query(`DROP TABLE IF EXISTS "migrations" CASCADE`),
-    ]);
+    // Sequential, children first: parallel DROP ... CASCADE on tables linked by
+    // foreign keys (videos -> channels -> users) deadlocks.
+    for (const table of [...MANAGED_TABLES].reverse()) {
+      await dataSource.query(`DROP TABLE IF EXISTS "${table}" CASCADE`);
+    }
+    await dataSource.query(`DROP TABLE IF EXISTS "migrations" CASCADE`);
     // Enum types outlive their tables; leftovers from an interrupted run would
     // make the migrations fail with "type ... already exists".
     await dataSource.query(

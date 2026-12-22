@@ -45,9 +45,8 @@ describe('envValidationSchema — SWAGGER_ENABLED', () => {
 
 describe('envValidationSchema — storage, queue and video settings', () => {
   it('should reject a config without S3_BUCKET', () => {
-    const { S3_BUCKET: _omitted, ...withoutBucket } = {
-      ...requiredEnv,
-    } as Record<string, string>;
+    const withoutBucket: Record<string, string> = { ...requiredEnv };
+    delete withoutBucket.S3_BUCKET;
     const { error } = envValidationSchema.validate(withoutBucket, {
       allowUnknown: true,
       abortEarly: false,

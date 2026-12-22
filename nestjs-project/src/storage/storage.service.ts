@@ -101,35 +101,37 @@ export class StorageService implements OnModuleInit {
 
   /** Creates the bucket when missing; retries while the storage service boots. */
   async ensureBucket(): Promise<void> {
-    for (let attempt = 1; ; attempt++) {
+    let lastError: unknown;
+    for (let attempt = 1; attempt <= BUCKET_READY_ATTEMPTS; attempt++) {
       try {
         await this.client.send(new HeadBucketCommand({ Bucket: this.bucket }));
         return;
-      } catch (err) {
-        try {
-          if (httpStatus(err) === 404 || errorName(err) === 'NotFound') {
+      } catch (headErr) {
+        lastError = headErr;
+        if (httpStatus(headErr) === 404 || errorName(headErr) === 'NotFound') {
+          try {
             await this.client.send(
               new CreateBucketCommand({ Bucket: this.bucket }),
             );
             this.logger.log(`Bucket "${this.bucket}" created`);
             return;
+          } catch (createErr) {
+            const name = errorName(createErr);
+            if (
+              name === 'BucketAlreadyOwnedByYou' ||
+              name === 'BucketAlreadyExists'
+            ) {
+              return;
+            }
+            lastError = createErr;
           }
-        } catch (createErr) {
-          const name = errorName(createErr);
-          if (
-            name === 'BucketAlreadyOwnedByYou' ||
-            name === 'BucketAlreadyExists'
-          ) {
-            return;
-          }
-          err = createErr;
         }
-        if (attempt >= BUCKET_READY_ATTEMPTS) throw err;
-        await new Promise((resolve) =>
-          setTimeout(resolve, BUCKET_READY_DELAY_MS),
-        );
       }
+      await new Promise((resolve) =>
+        setTimeout(resolve, BUCKET_READY_DELAY_MS),
+      );
     }
+    throw lastError;
   }
 
   async createMultipartUpload(
