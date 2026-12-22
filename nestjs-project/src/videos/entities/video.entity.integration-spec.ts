@@ -47,6 +47,7 @@ describe('Video entity (integration)', () => {
       original_filename: 'my video.mp4',
       content_type: 'video/mp4',
       size_bytes: 10 * 1024 ** 3,
+      part_size_bytes: 100 * 1024 ** 2,
       storage_key: `videos/${publicId}/original.mp4`,
       ...overrides,
     });
