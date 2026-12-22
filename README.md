@@ -276,3 +276,19 @@ A URL pré-assinada fica atrelada ao host usado para assiná-la. Por isso há do
 ### Como foi conduzida
 
 A fase foi executada com Claude Code (modelo Sonnet 5.5). As skills do projeto têm `disable-model-invocation`, então os procedimentos de `research`, `plan-context`, `plan-validate`, `plan-resolve`, `plan-build` e `implement` foram seguidos manualmente a partir dos `SKILL.md`, sem invocá-las como slash commands nem usar os sub-agents de leitura. As decisões em `technical-decisions-phase-03-videos.md` registram "recomendação adotada" porque foram tomadas durante essa execução assistida, e podem ser revistas.
+
+### Resultado da verificação
+
+Executada em 2026-12-22 num **clone limpo** da branch `feature/phase-03-videos` (pasta temporária, `.env` copiado de `.env.example`, `docker compose up -d --build` do zero, `npm install` e `migration:run` dentro do container):
+
+| Verificação | Resultado |
+|---|---|
+| `npx tsc --noEmit` | exit 0 |
+| `npm run lint` | exit 0 |
+| `npm test -- --runInBand --forceExit` | 30 suítes / 179 testes passando |
+| `npm run test:e2e -- --forceExit` | 5 suítes / 71 testes passando |
+| `scripts/smoke-video-flow.sh` (MP4 de 4 s) | OK: `draft → processing → ready`, streaming 206, download e thumbnail |
+
+Os testes de integração usam MinIO, Redis, PostgreSQL e FFmpeg reais do Compose (bucket e fila com sufixo `-test`).
+
+Verificação manual adicional no ambiente de desenvolvimento (não repetida no clone): arquivo real de 1 GiB (Matroska 1080p, 254 s) enviado em 11 partes de 100 MiB, processado pelo worker e baixado byte a byte idêntico; a memória da API variou de ~511 MiB para ~595 MiB durante o fluxo. O limite de 10 GiB **não** foi exercitado com 10 GiB reais.
