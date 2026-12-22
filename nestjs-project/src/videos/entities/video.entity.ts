@@ -73,7 +73,7 @@ export class Video {
   duration_seconds: number | null;
 
   @Column({ type: 'jsonb', nullable: true })
-  metadata: Record<string, unknown> | null;
+  metadata: Record<string, any> | null;
 
   @Column({ type: 'text', nullable: true })
   error_message: string | null;
