@@ -98,7 +98,7 @@ export class VideoNotReadyException extends DomainException {
 }
 
 export class RangeNotSatisfiableException extends DomainException {
-  /** Total object size, sent back as `Content-Range: bytes */<size>` (RFC 9110). */
+  // Total object size, echoed in the 416 Content-Range header (RFC 9110).
   constructor(readonly totalSize?: number) {
     super('RANGE_NOT_SATISFIABLE', 416, 'Requested range not satisfiable');
   }
