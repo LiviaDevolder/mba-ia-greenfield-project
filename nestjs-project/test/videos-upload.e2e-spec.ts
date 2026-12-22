@@ -310,7 +310,6 @@ describe('Videos upload handshake (e2e)', () => {
       expect((await queue.getJobCounts('waiting')).waiting).toBe(0);
     });
 
-
     it('aborts a draft upload, and refuses to abort once processing', async () => {
       const created = await http()
         .post('/videos')

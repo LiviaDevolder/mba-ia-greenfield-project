@@ -90,7 +90,10 @@ export class VideoProcessingProcessor extends WorkerHost {
       { id: job.data.videoId, status: VideoStatus.PROCESSING },
       {
         status: VideoStatus.ERROR,
-        error_message: redactUrls(err.message).slice(0, MAX_ERROR_MESSAGE_LENGTH),
+        error_message: redactUrls(err.message).slice(
+          0,
+          MAX_ERROR_MESSAGE_LENGTH,
+        ),
         processed_at: new Date(),
       },
     );

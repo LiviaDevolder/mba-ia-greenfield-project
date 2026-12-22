@@ -285,8 +285,10 @@ Executada em 2026-12-22 num **clone limpo** da branch `feature/phase-03-videos` 
 | `npx tsc --noEmit` | exit 0 |
 | `npm run lint` | exit 0 |
 | `npm test -- --runInBand --forceExit` | 30 suítes / 179 testes passando |
-| `npm run test:e2e -- --forceExit` | 5 suítes / 71 testes passando |
+| `npm run test:e2e -- --forceExit` | 5 suítes / 72 testes passando |
 | `scripts/smoke-video-flow.sh` (MP4 de 4 s) | OK: `draft → processing → ready`, streaming 206, download e thumbnail |
+
+Estes números foram obtidos novamente após as correções da revisão independente (URL de parte com `ContentLength` assinado, `-protocol_whitelist` no FFmpeg, `HEAD` sem corpo, `Content-Range` no 416, redação de URLs em `error_message`). O smoke foi executado antes dessas correções e não foi repetido depois.
 
 Os testes de integração usam MinIO, Redis, PostgreSQL e FFmpeg reais do Compose (bucket e fila com sufixo `-test`).
 
