@@ -6,6 +6,8 @@
 #
 # Usage (stack up, from nestjs-project/):  ./scripts/smoke-video-flow.sh
 # Needs on the host: bash, curl, python3. FFmpeg is taken from the nestjs-api container.
+# Optional: SAMPLE_FILE=/path/video.mkv SAMPLE_CONTENT_TYPE=video/x-matroska to upload a
+# bigger real video instead of the generated 4 s clip (the download is compared byte by byte).
 set -euo pipefail
 
 API="${API_URL:-http://localhost:3000}"
@@ -38,16 +40,24 @@ ACCESS=$(curl -fsS -X POST "$API/auth/login" -H 'Content-Type: application/json'
   -d "{\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\"}" | json "d['access_token']")
 AUTH="Authorization: Bearer $ACCESS"
 
-echo "2. generate a real 4 s MP4 with the container's FFmpeg"
-docker compose exec -T nestjs-api ffmpeg -v error -y \
-  -f lavfi -i testsrc=size=320x240:rate=25:duration=4 -f lavfi -i sine=frequency=440:duration=4 \
-  -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest -movflags +faststart /tmp/smoke.mp4
-docker compose cp nestjs-api:/tmp/smoke.mp4 "$WORK/smoke.mp4" >/dev/null
+CONTENT_TYPE="${SAMPLE_CONTENT_TYPE:-video/mp4}"
+if [ -n "${SAMPLE_FILE:-}" ]; then
+  echo "2. using SAMPLE_FILE=$SAMPLE_FILE"
+  ln -s "$SAMPLE_FILE" "$WORK/smoke.mp4"
+  FILENAME="$(basename "$SAMPLE_FILE")"
+else
+  echo "2. generate a real 4 s MP4 with the container's FFmpeg"
+  docker compose exec -T nestjs-api ffmpeg -v error -y \
+    -f lavfi -i testsrc=size=320x240:rate=25:duration=4 -f lavfi -i sine=frequency=440:duration=4 \
+    -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest -movflags +faststart /tmp/smoke.mp4
+  docker compose cp nestjs-api:/tmp/smoke.mp4 "$WORK/smoke.mp4" >/dev/null
+  FILENAME="smoke.mp4"
+fi
 SIZE=$(wc -c < "$WORK/smoke.mp4" | tr -d ' ')
 
 echo "3. create the draft ($SIZE bytes)"
 CREATED=$(curl -fsS -X POST "$API/videos" -H "$AUTH" -H 'Content-Type: application/json' \
-  -d "{\"filename\":\"smoke.mp4\",\"contentType\":\"video/mp4\",\"sizeBytes\":$SIZE}")
+  -d "{\"filename\":\"$FILENAME\",\"contentType\":\"$CONTENT_TYPE\",\"sizeBytes\":$SIZE}")
 PID=$(echo "$CREATED" | json "d['publicId']")
 PART_SIZE=$(echo "$CREATED" | json "d['partSizeBytes']")
 PARTS=$(echo "$CREATED" | json "d['partCount']")
@@ -65,6 +75,7 @@ for p in presigned["parts"]:
     n = p["partNumber"]
     print(f"dd if='{path}' of='{work}/part{n}' bs={part_size} skip={n-1} count=1 2>/dev/null")
     print(f"curl -fsS -D '{work}/hdr{n}' -o /dev/null -X PUT --data-binary @'{work}/part{n}' '{p['url']}'")
+    print(f"rm -f '{work}/part{n}'")
 PY
 bash "$WORK/upload.sh"
 python3 - "$WORK" "$PARTS" > "$COMPLETE_BODY" <<'PY'
@@ -83,7 +94,7 @@ STATUS=$(curl -fsS -X POST "$API/videos/$PID/upload/complete" -H "$AUTH" -H 'Con
 [ "$STATUS" = "processing" ] || fail "expected processing, got $STATUS"
 
 echo "6. wait for the worker container"
-for _ in $(seq 1 60); do
+for _ in $(seq 1 ${WAIT_SECONDS:-60}); do
   DETAIL=$(curl -fsS "$API/videos/$PID" -H "$AUTH")
   STATUS=$(echo "$DETAIL" | json "d['status']")
   [ "$STATUS" = "ready" ] || [ "$STATUS" = "error" ] && break

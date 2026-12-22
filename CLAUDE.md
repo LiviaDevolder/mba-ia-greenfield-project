@@ -10,7 +10,7 @@ More info in the project overview: [docs/project-plan.md](docs/project-plan.md)
 
 This is a monorepo with two main areas:
 
-- `nestjs-project/` — Backend API (NestJS 11, TypeScript, Express). Contains modules for users, channels, videos, comments, etc.
+- `nestjs-project/` — Backend API (NestJS 11, TypeScript, Express). Contains modules for auth, users, channels, videos (Phase 03), storage and the video worker; see `nestjs-project/CLAUDE.md` → "Videos (Phase 03)".
 - `docs/` — Project documentation, architecture diagrams, and planning.
 - `next-frontend/` (Next.js) — not yet initialized
 
@@ -19,11 +19,11 @@ This is a monorepo with two main areas:
 See `docs/diagrams/software-arch.mermaid` for the full diagram. Key containers:
 
 - **Frontend** (Next.js) → calls API via REST, streams from Object Storage
-- **API** (Nest.js) → business rules, auth, reads/writes DB, uploads to storage, publishes jobs to queue, sends emails
-- **Video Worker** (FFmpeg) → consumes jobs from queue, processes videos, updates DB and storage
+- **API** (Nest.js) → business rules, auth, reads/writes DB, creates presigned multipart upload URLs (the API never carries video bytes), serves streaming/download from storage, publishes jobs to queue, sends emails
+- **Video Worker** (FFmpeg, `video-worker` Compose service) → consumes jobs from queue, extracts duration/metadata with `ffprobe`, generates the thumbnail with `ffmpeg`, updates DB and storage
 - **Database** (PostgreSQL) → users, channels, videos, comments, likes
 - **Object Storage** (S3/MinIO) → video files and thumbnails
-- **Message Queue** (TBD) → video processing job queue
+- **Message Queue** (Redis + BullMQ) → video processing job queue (decided in Phase 03, `docs/decisions/technical-decisions-phase-03-videos.md`)
 - **Email Service** (SMTP) → account confirmation and password recovery
 
 ## Docker Networking
@@ -32,10 +32,10 @@ This project runs entirely in Docker containers. When configuring connections be
 
 Inside a container, `localhost` refers to the container itself, not the host machine or other containers. Services communicate through the Docker Compose network using their service names (e.g., `db`, `nestjs-api`).
 
-- **Correct:** `DB_HOST=db` (the Compose service name)
+- **Correct:** `DB_HOST=db`, `S3_ENDPOINT=http://minio:9000`, `REDIS_HOST=redis` (Compose service names)
 - **Wrong:** `DB_HOST=localhost`
 
-This applies to all environment variables, configuration files, and code that references service hosts.
+This applies to all environment variables, configuration files, and code that references service hosts. The one deliberate exception is `S3_PUBLIC_ENDPOINT` (default `http://localhost:9000`): presigned upload URLs are used by the *client* outside Docker, so they must carry a host the client can reach (see `nestjs-project/CLAUDE.md`).
 
 ## Working Principles
 

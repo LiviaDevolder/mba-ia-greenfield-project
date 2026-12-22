@@ -171,7 +171,7 @@ Deliver the video pipeline: a draft video is pre-registered when an upload start
 
 - Create `src/worker/video-processing.processor.ts` (`@Processor(queue name, { concurrency })`, extends `WorkerHost`): load the video; skip if the status is not `processing` (idempotent redelivery); presign an internal GET URL; `probe`; compute thumbnail timestamp; `extractThumbnail`; `putObject` the thumbnail (`image/jpeg`); update the video to `ready` with `duration_seconds`, `metadata`, `thumbnail_key`, `processed_at`, `error_message = null`. A missing/invalid video stream throws `UnrecoverableError` (no retries).
 - `@OnWorkerEvent('failed')`: when the failure is final (`UnrecoverableError` or `attemptsMade >= attempts`) set the video to `error` with a truncated `error_message`.
-- Create `src/worker/worker.module.ts` (ConfigModule, TypeOrm, Bull root + queue, `StorageModule`, Video entity, `MediaService`, processor) and `src/worker/main.ts` (`NestFactory.createApplicationContext`, `enableShutdownHooks`). Add npm scripts `start:worker` (ts-node, CommonJS override like `seed`) and `start:worker:prod`.
+- Create `src/worker/video-processing.module.ts` (processor, `MediaService`, Video entity, queue registration, `StorageModule`) and `src/worker/worker.module.ts` (ConfigModule, TypeOrm, Bull root + `VideoProcessingModule`) and `src/worker/main.ts` (`NestFactory.createApplicationContext`, `enableShutdownHooks`). Add npm scripts `start:worker` (ts-node, CommonJS override like `seed`) and `start:worker:prod`.
 - The queue name is read at module load (`process.env.VIDEO_QUEUE_NAME ?? 'video-processing'`) because `@Processor` needs a static name.
 
 **Dependencies:** SI-03.6, SI-03.7
@@ -271,6 +271,7 @@ Deliver the video pipeline: a draft video is pre-registered when an upload start
 | original_filename | varchar(255) | not null | |
 | content_type | varchar(100) | not null | Declared at creation, `video/*` |
 | size_bytes | bigint | not null | Declared size; transformer to JS number (≤ 10 GiB) |
+| part_size_bytes | bigint | not null | Part size fixed at creation (survives config changes); transformer to JS number |
 | status | enum `video_status` | not null, default `draft`, indexed | `draft`, `processing`, `ready`, `error` |
 | storage_key | varchar(255) | not null | `videos/{id}/original{ext}` |
 | thumbnail_key | varchar(255) | nullable | `thumbnails/{id}.jpg`, set when `ready` |

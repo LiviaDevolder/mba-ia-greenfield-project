@@ -215,3 +215,64 @@ Detalhes completos em `docs/project-plan.md`.
 | Testes | Jest, Supertest (backend); Vitest, MSW, Playwright (frontend) |
 | Qualidade | ESLint, Prettier |
 </content>
+
+---
+
+## Fase 03 — Upload e Processamento de Vídeos
+
+Implementação da Fase 03 do `docs/project-plan.md` no backend (`nestjs-project/`): upload de vídeos de até 10 GiB direto para o storage, processamento assíncrono em fila com um worker FFmpeg, thumbnail, URL única, streaming com `Range` e download. A interface de vídeo (frontend) está fora do escopo desta fase.
+
+### O que foi entregue
+
+- **Artefatos do workflow** (formato da Fase 02): `docs/decisions/technical-decisions-phase-03-videos.md` (8 decisões, incluindo a fila), e em `docs/phases/phase-03-videos/`: `context.md`, `validation.md` (`status: clean`), `library-refs.md`, `phase-03-videos.md` (12 SIs, Data Model, API Contracts, Authorization Matrix, Error Catalog, Events/Messages, Dependency Map, Deliverables) e `progress.md`.
+- **Backend:** módulos `videos/`, `storage/` e `worker/`, migration `CreateVideos`, domínio de erros e endpoints documentados em `nestjs-project/CLAUDE.md` (seção "Videos (Phase 03)") e em `nestjs-project/openapi.json`.
+- **Infra no Compose:** `minio` (S3), `redis` (fila BullMQ) e `video-worker` (container separado com FFmpeg), junto com `nestjs-api`, `db` e `mailpit`.
+- **Fluxo:** `POST /videos` cria o rascunho e abre um multipart upload → o cliente envia cada parte direto ao MinIO por URL pré-assinada (a API não recebe os bytes) → `POST /videos/:publicId/upload/complete` → job BullMQ → worker extrai duração/metadados (`ffprobe`) e gera a thumbnail (`ffmpeg`) → `ready`. Ciclo: `draft → processing → ready | error`, com 3 tentativas e backoff exponencial.
+
+### Como rodar
+
+```bash
+cd nestjs-project
+cp .env.example .env                                  # .env não é versionado
+export COMPOSE_PROJECT_NAME=streamtube-fase03         # opcional: nome próprio do projeto Compose
+docker compose up -d --build
+docker compose exec nestjs-api npm install            # o video-worker espera o node_modules existir
+docker compose exec nestjs-api npm run migration:run
+docker compose exec -d nestjs-api npm run start:dev   # API em http://localhost:3000
+./scripts/smoke-video-flow.sh                         # fluxo completo contra a stack (no host: bash, curl, python3)
+```
+
+Definition of Done (dentro do container):
+
+```bash
+docker compose exec nestjs-api npm test -- --runInBand --forceExit
+docker compose exec nestjs-api npm run test:e2e -- --forceExit
+docker compose exec nestjs-api npx tsc --noEmit
+docker compose exec nestjs-api npm run lint
+```
+
+### Ponto de atenção do endpoint do storage
+
+A URL pré-assinada fica atrelada ao host usado para assiná-la. Por isso há dois endpoints: `S3_ENDPOINT=http://minio:9000` (nome do serviço, usado pelos containers) e `S3_PUBLIC_ENDPOINT=http://localhost:9000` (usado só para assinar as URLs de upload que o cliente, fora do Docker, vai chamar).
+
+### Problemas encontrados no repositório base (e como foram tratados)
+
+- A imagem oficial `minio/minio` não resolvia nos registries; o Compose usa o fork `pgsty/minio` (mesma API S3).
+- `@nestjs/bullmq@12` é ESM-only e o projeto é CommonJS/Jest → fixado em `^11`.
+- `.env.example` tinha `MAIL_FROM` com `<...>` sem aspas, o que quebra o `docker compose`; passou a ser só o endereço.
+- `npm run lint` já falhava na base (testes das Fases 01/02 com regras `no-unsafe-*`); as regras "unsafe any" foram desligadas só para arquivos de teste e os achados reais em código de produção foram corrigidos.
+- `npm run test:e2e` não rodava em série apesar de o `CLAUDE.md` exigir; com duas suítes usando o banco elas se corrompiam, então o script ganhou `--runInBand`.
+- O teste de migrations dropava tabelas em paralelo (deadlock com a nova FK) e não removia tipos enum; corrigido.
+- O Jest não encerra sozinho ao final (handles abertos, anterior a esta fase); execuções sem supervisão usam `--forceExit`.
+- O `dev` do repositório estava defasado em relação à `main` (a `main` contém tudo o que o `dev` tem e mais 41 commits); o trabalho saiu de um `dev` local alinhado à `main`, na branch `feature/phase-03-videos`.
+
+### Limitações conhecidas
+
+- O limite de 10 GiB é validado por testes de limite/contagem de partes e por um upload real de 1 GiB em 11 partes; **não** houve upload real de 10 GiB.
+- Não há reconciliador para a janela entre "marcar `processing`" e "enfileirar" (há reversão compensatória para `draft` em caso de falha do enqueue), nem limpeza de multipart uploads abandonados, nem endpoint de reprocessamento para vídeos em `error`.
+- Streaming/download/thumbnail são públicos para vídeos `ready` (acesso pelo `publicId`, não adivinhável); regras de visibilidade ficam para a Fase 04.
+- O `context7` (MCP exigido pelo `CLAUDE.md`) não estava disponível na execução; as notas de bibliotecas em `library-refs.md` foram conferidas nos tipos instalados e na documentação oficial.
+
+### Como foi conduzida
+
+A fase foi executada com Claude Code (modelo Sonnet 5.5). As skills do projeto têm `disable-model-invocation`, então os procedimentos de `research`, `plan-context`, `plan-validate`, `plan-resolve`, `plan-build` e `implement` foram seguidos manualmente a partir dos `SKILL.md`, sem invocá-las como slash commands nem usar os sub-agents de leitura. As decisões em `technical-decisions-phase-03-videos.md` registram "recomendação adotada" porque foram tomadas durante essa execução assistida, e podem ser revistas.

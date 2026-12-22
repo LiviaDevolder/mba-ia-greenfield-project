@@ -118,3 +118,64 @@ Content-Type: {{contentType}}
   "token": "{{resetToken}}",
   "new_password": "new-password123"
 }
+
+
+###
+# ─────────────────────────────────────────────
+# VÍDEOS (Fase 03) — upload multipart direto ao storage
+# ─────────────────────────────────────────────
+
+@videoPublicId = <publicId retornado por POST /videos>
+@partEtag = <header ETag da resposta do PUT da parte>
+
+### POST /videos — cria o rascunho e abre o upload multipart
+# @name createVideo
+POST {{baseUrl}}/videos
+Authorization: Bearer {{accessToken}}
+Content-Type: {{contentType}}
+
+{
+  "filename": "meu-video.mp4",
+  "contentType": "video/mp4",
+  "sizeBytes": 52428800
+}
+
+### POST /videos/:publicId/upload/parts — URLs pré-assinadas (o PUT de cada parte vai direto ao MinIO)
+POST {{baseUrl}}/videos/{{videoPublicId}}/upload/parts
+Authorization: Bearer {{accessToken}}
+Content-Type: {{contentType}}
+
+{ "partNumbers": [1] }
+
+### GET /videos/:publicId/upload/parts — partes já enviadas (retomada)
+GET {{baseUrl}}/videos/{{videoPublicId}}/upload/parts
+Authorization: Bearer {{accessToken}}
+
+### POST /videos/:publicId/upload/complete — conclui e enfileira o processamento
+POST {{baseUrl}}/videos/{{videoPublicId}}/upload/complete
+Authorization: Bearer {{accessToken}}
+Content-Type: {{contentType}}
+
+{ "parts": [{ "partNumber": 1, "etag": "{{partEtag}}" }] }
+
+### GET /videos/:publicId — status (draft | processing | ready | error)
+GET {{baseUrl}}/videos/{{videoPublicId}}
+Authorization: Bearer {{accessToken}}
+
+### GET /videos — vídeos do meu canal
+GET {{baseUrl}}/videos
+Authorization: Bearer {{accessToken}}
+
+### GET /videos/:publicId/stream — streaming com Range (público, só vídeos ready)
+GET {{baseUrl}}/videos/{{videoPublicId}}/stream
+Range: bytes=0-1023
+
+### GET /videos/:publicId/download
+GET {{baseUrl}}/videos/{{videoPublicId}}/download
+
+### GET /videos/:publicId/thumbnail
+GET {{baseUrl}}/videos/{{videoPublicId}}/thumbnail
+
+### DELETE /videos/:publicId/upload — aborta um rascunho
+DELETE {{baseUrl}}/videos/{{videoPublicId}}/upload
+Authorization: Bearer {{accessToken}}

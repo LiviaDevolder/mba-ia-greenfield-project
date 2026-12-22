@@ -31,9 +31,15 @@ docker compose exec nestjs-api npm install
 docker compose exec nestjs-api npm run start:dev
 ```
 
+`.env` is not versioned: copy `.env.example` to `.env` before the first `docker compose up` (Compose reads it too, for the MinIO root credentials). The `video-worker` container starts together with the stack; it waits for `node_modules` to exist (so run the `npm install` above on a fresh clone) and then runs `npm run start:worker`.
+
 Services:
 - `nestjs-api` — NestJS API, port `3000`
+- `video-worker` — BullMQ consumer that runs FFmpeg (same image/codebase, entrypoint `src/worker/main.ts`); no port
 - `db` — PostgreSQL 17, port `5432`, database `streamtube`, user/password `streamtube`
+- `mailpit` — SMTP `1025`, web UI `8025`
+- `minio` — S3-compatible object storage, API `9000`, console `9001` (image `pgsty/minio`, a community fork: the upstream `minio/minio` image is no longer resolvable from the public registries)
+- `redis` — Redis 7 (AOF on), port `6379`, backing store of the BullMQ queue
 
 All verification and teardown commands run on the **host machine**:
 
@@ -66,7 +72,9 @@ npm run start:prod                       # Run compiled build
 npm test                                 # Unit tests
 npm run test:watch                       # Unit tests in watch mode
 npm run test:cov                         # Coverage report
-npm run test:e2e                         # End-to-end tests (always with --runInBand)
+npm run test:e2e                         # End-to-end tests (script already uses --runInBand)
+npm run start:worker                     # Video worker (what the video-worker service runs)
+./scripts/smoke-video-flow.sh            # HOST: full upload -> worker -> stream flow against the running stack
 
 npx tsc --noEmit                         # Type-check (required before declaring a task done)
 npm run lint                             # ESLint with auto-fix
@@ -92,6 +100,8 @@ docker compose exec nestjs-api npm run test:e2e   # already configured
 ```
 
 Parallel execution causes FK violations, deadlocks, and cross-suite contamination because suites truncate or seed shared tables concurrently.
+
+Jest may report "did not exit one second after the test run" because some suites leave handles open (mailer/DB/Redis connections); when running unattended add `--forceExit`, e.g. `npm test -- --runInBand --forceExit`.
 
 During active development, run only the tests related to the file being changed (`npm test -- path/to/file.spec.ts`). Before declaring a task done, run the full suite — see the global `CLAUDE.md` → "Definition of Done (Technical)".
 
@@ -159,3 +169,37 @@ NestJS with standard module structure. Source lives in `src/`, compiled output i
 ## REST Conventions
 
 This is a RESTful API. All endpoints must follow standard REST conventions — correct HTTP methods, proper status codes, plural resource nouns, and consistent URL structure. Details are enforced via rules on controller files.
+
+## Videos (Phase 03)
+
+Plan: `docs/phases/phase-03-videos/phase-03-videos.md`; decisions: `docs/decisions/technical-decisions-phase-03-videos.md`.
+
+**Flow.** The API never carries video bytes. `POST /videos` pre-registers a `draft` and opens an S3 multipart upload; the client PUTs each part straight to MinIO through presigned URLs; `POST /videos/:publicId/upload/complete` completes the upload, sets `processing` and enqueues a BullMQ job; the `video-worker` runs `ffprobe` (duration/metadata) and `ffmpeg` (JPEG thumbnail at 10 % of the duration) reading the object by HTTP range, then sets `ready`. After the retry policy (3 attempts, exponential backoff from 5 s) is exhausted, or immediately for a corrupt/no-video file, the video becomes `error` with `error_message`.
+
+**Status cycle:** `draft → processing → ready | error` (`src/videos/video-status.enum.ts`). If the enqueue fails on `complete`, the video goes back to `draft` and the API answers 503 `VIDEO_QUEUE_UNAVAILABLE` (calling `complete` again is safe).
+
+**Endpoints** (`src/videos/videos.controller.ts`, `src/videos/video-delivery.controller.ts`; `:publicId` is the unique 11-character public id):
+
+| Method and path | Auth | Purpose |
+|---|---|---|
+| `POST /videos` | JWT | Create draft + multipart upload (body: `filename`, `contentType` `video/*`, `sizeBytes` ≤ 10 GiB, optional `title`) |
+| `GET /videos`, `GET /videos/:publicId` | JWT, owner | List / detail with status, metadata and URLs |
+| `POST /videos/:publicId/upload/parts` | JWT, owner | Presigned PUT URLs for part numbers |
+| `GET /videos/:publicId/upload/parts` | JWT, owner | Parts already in storage (resume) |
+| `POST /videos/:publicId/upload/complete` | JWT, owner | 202, `draft → processing` |
+| `DELETE /videos/:publicId/upload` | JWT, owner | Abort a draft upload |
+| `GET /videos/:publicId/stream` | public | Stream with HTTP `Range` (200/206/416), `ready` only |
+| `GET /videos/:publicId/download` | public | Same payload with `Content-Disposition: attachment` |
+| `GET /videos/:publicId/thumbnail` | public | JPEG |
+
+Delivery endpoints and part presigning use `@SkipThrottle()` (the global 10 req/min limit would break range requests). Visibility/publish rules belong to Phase 04; until then any `ready` video is reachable by its unguessable `publicId`.
+
+**Code map.** `src/videos/` (entity, DTOs, `VideosService`, `VideoDeliveryService`, controllers, `public-id.util.ts`), `src/storage/` (`StorageService` — the only place that talks to S3), `src/worker/` (`VideoProcessingModule` = processor + `MediaService`; `WorkerModule`/`main.ts` = standalone process; `probe-parser.ts` = pure ffprobe parsing), migration `src/database/migrations/*-CreateVideos.ts`, domain errors in `src/common/exceptions/domain.exception.ts`.
+
+**Storage endpoints.** `S3_ENDPOINT` (Compose name, `http://minio:9000`) is used for all server-side I/O; `S3_PUBLIC_ENDPOINT` (`http://localhost:9000`) is only used to sign the presigned upload URLs, because a presigned URL is bound to the host the client will call. Bucket `S3_BUCKET` is created at startup if missing. Keys: `videos/{videoId}/original{ext}`, `thumbnails/{videoId}.jpg`.
+
+**Env vars** (validated in `src/config/env.validation.ts`, defaults in `.env.example`): `S3_ENDPOINT`, `S3_PUBLIC_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET`, `REDIS_HOST`, `REDIS_PORT`, `VIDEO_QUEUE_NAME`, `VIDEO_MAX_SIZE_BYTES` (10 GiB), `VIDEO_UPLOAD_PART_SIZE_BYTES` (100 MiB; S3 minimum 5 MiB), `VIDEO_PRESIGN_TTL_SECONDS`, `VIDEO_PROCESS_ATTEMPTS`, `VIDEO_PROCESS_BACKOFF_MS`, `VIDEO_WORKER_CONCURRENCY`. The queue name is read at module load (`@Processor`/`@InjectQueue` need a static name).
+
+**Testing the pipeline.** Tests use the real stack from Compose (no mocks for MinIO/Redis/FFmpeg). `test/setup-test-env.ts` (loaded by both Jest configs) points tests at the bucket `<S3_BUCKET>-test` and the queue `video-processing-test`, so they never touch the dev bucket or the queue consumed by the `video-worker` container. `test/helpers/videos-test-app.ts` boots the app, generates a real MP4 with FFmpeg and drives the multipart client flow; `test/videos.e2e-spec.ts` consumes jobs in-process through `VideoProcessingModule`. Unit-level mocks are limited to `videos.service.spec.ts`.
+
+**Known limits.** No reconciler for a crash between "mark processing" and "enqueue"; abandoned multipart uploads (draft never aborted) are not garbage-collected; no re-processing endpoint for `error` videos; the 10 GiB path is validated by plan/limits and by multi-part tests with small files, not by uploading 10 GiB.
